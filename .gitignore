@@ -1,0 +1,6 @@
+viewer_prefs.json
+.vs/
+__pycache__/
+build/
+dist/
+*.spec

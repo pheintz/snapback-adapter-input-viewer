@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Snapback adapter input viewer</title>
+<style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+    canvas { position: absolute; }
+</style>
+<canvas></canvas>
+<script>
+"use strict";
+const PORT = 28471;
+const canvas = document.querySelector("canvas"), pen = canvas.getContext("2d");
+let socket, now = null, waiting = false, size, version;
+
+const space = () => `${Math.round(innerWidth * devicePixelRatio)}x${Math.round(innerHeight * devicePixelRatio)}`;
+
+function draw() {
+    waiting = false;
+    if (!now) { canvas.width = canvas.width; return; }
+    pen.clearRect(0, 0, canvas.width, canvas.height);
+    pen.drawImage(now.images[0], 0, 0);
+    for (const [i, x, y, box] of now.parts) {
+        const image = now.images[i], [l, t, r, b] = box || [0, 0, image.width, image.height];
+        pen.drawImage(image, l, t, r - l, b - t, x, y, r - l, b - t);
+    }
+}
+
+function drawSoon() {
+    if (!waiting) { waiting = true; requestAnimationFrame(draw); }
+}
+
+async function show(look) {
+    look.images = await Promise.all(look.images.map(async source => {
+        const image = new Image();
+        image.src = source;
+        await image.decode();
+        return createImageBitmap(image);
+    }));
+    if (look !== socket.look) return;
+    const [w, h] = look.size, scale = devicePixelRatio;
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.width = w / scale + "px";
+    canvas.style.height = h / scale + "px";
+    canvas.style.left = Math.floor((innerWidth * scale - w) / 2) / scale + "px";
+    canvas.style.top = Math.floor((innerHeight * scale - h) / 2) / scale + "px";
+    now = look;
+    draw();
+}
+
+function connect() {
+    size = space();
+    socket?.close();
+    const mine = socket = new WebSocket(`ws://127.0.0.1:${PORT}/${size}`);
+    mine.onmessage = ({data}) => {
+        if (mine !== socket) return;
+        const message = JSON.parse(data);
+        if (message.images) {
+            mine.look = Object.assign(message, {parts: []});
+            show(mine.look);
+        } else if (message.fill) {
+            document.documentElement.style.background = message.fill;
+        } else if (message.page) {
+            if (version && version !== message.page) location.reload();
+            version = message.page;
+        } else if (message.parts) {
+            mine.look.parts = message.parts;
+            if (now === mine.look) drawSoon();
+        }
+    };
+    mine.onclose = () => {
+        if (mine !== socket) return;
+        mine.look = null;
+        now = null;
+        document.documentElement.style.background = "";
+        draw();
+        setTimeout(connect, 500);
+    };
+}
+
+addEventListener("resize", () => {
+    if (size !== space()) connect();
+});
+connect();
+</script>
