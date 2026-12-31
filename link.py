@@ -14,7 +14,7 @@ PRESETS = ("Off", "Light", "Default", "Strong")
 
 BUTTONS = {"UP": 0x0001, "DOWN": 0x0002, "LEFT": 0x0004, "RIGHT": 0x0008, "PLUS": 0x0010, "MINUS": 0x0020,
            "L3": 0x0040, "R3": 0x0080, "L": 0x0100, "R": 0x0200, "HOME": 0x0400, "CAPTURE": 0x0800,
-           "B": 0x1000, "A": 0x2000, "Y": 0x4000, "X": 0x8000}
+           "B": 0x1000, "A": 0x2000, "Y": 0x4000, "X": 0x8000, "GL": 0x10000, "GR": 0x20000}
 
 
 class State:
@@ -30,6 +30,9 @@ class State:
         if self.version != PROTOCOL_VERSION:
             return
         self.buttons = buttons
+        if preset != 0xFF:
+            self.buttons |= (preset & 0x30) << 12
+            preset &= 0x0F
         self.linked, self.pc = bool(flags & 1), bool(flags & 2)
         self.preset = preset if preset < len(PRESETS) else None
         self.zl, self.zr = zl / 255, zr / 255

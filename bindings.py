@@ -12,6 +12,10 @@ LABELS = {"": "(never)", **{f"btn:{n}": {"UP": "D-pad up", "DOWN": "D-pad down",
           "axis:rx": "Right stick across", "axis:ry": "Right stick up/down",
           **{f"rstick:{d}": f"Right stick pushed {d}" for d in ("up", "down", "left", "right")}}
 
+PADDLES = ("GL", "GR")
+PADDLE_CHOICES = [f"btn:{n}" for n in ("A", "B", "X", "Y", "L", "R")] + ["trig:ZL", "trig:ZR"] + [
+    f"btn:{n}" for n in ("PLUS", "MINUS", "UP", "DOWN", "LEFT", "RIGHT", "L3", "R3")]
+
 _SHARED = {"a": "btn:A", "b": "btn:B", "x": "btn:X", "y": "btn:Y",
            "up": "btn:UP", "down": "btn:DOWN", "left": "btn:LEFT", "right": "btn:RIGHT"}
 _START = {"start": "btn:PLUS", "select": "btn:MINUS"}
@@ -84,6 +88,19 @@ def shared_sources(mapping):
         if source:
             by.setdefault(source, []).append(name)
     return {source: names for source, names in by.items() if len(names) > 1}
+
+
+def press_paddles(state, paddles):
+    held = state.buttons
+    for paddle, source in paddles.items():
+        if held & BUTTONS[paddle]:
+            kind, _, name = source.partition(":")
+            if kind == "btn":
+                state.buttons |= BUTTONS[name]
+            elif name == "ZL":
+                state.zl = 1.0
+            else:
+                state.zr = 1.0
 
 
 def resolve(source, state):

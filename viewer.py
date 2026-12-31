@@ -243,6 +243,7 @@ class Viewer(tk.Tk):
         self.background = self.prefs.get("background", DEFAULT_BG)
         self.skin = self.renderer = self.dib = None
         self.mapping = {}
+        self.paddles = dict(self.prefs.get("paddles", {}))
         self.latest = (None, 0.0)
         self.waiting = False
         self.shown = None
@@ -337,7 +338,7 @@ class Viewer(tk.Tk):
         if not usable:
             del prefs["background"]
         for name, kind in (("skin", str), ("skins", str), ("material", str), ("sticks", str), ("mappings", dict),
-                           ("variants", dict), ("on_top", bool), ("bar", bool), ("size", list), ("position", list)):
+                           ("variants", dict), ("paddles", dict), ("on_top", bool), ("bar", bool), ("size", list), ("position", list)):
             if name in prefs and not isinstance(prefs[name], kind):
                 del prefs[name]
         if not re.fullmatch("#[0-9a-f]{6}", prefs.get("material", material.SEED)):
@@ -353,11 +354,16 @@ class Viewer(tk.Tk):
         for skin, variant in list(prefs.get("variants", {}).items()):
             if type(variant) is not int:
                 del prefs["variants"][skin]
+        for paddle, source in list(prefs.get("paddles", {}).items()):
+            if paddle not in bindings.PADDLES or source not in bindings.PADDLE_CHOICES:
+                del prefs["paddles"][paddle]
         for skin, mapping in list(prefs.get("mappings", {}).items()):
             if not isinstance(mapping, dict) or not all(isinstance(source, str) for source in mapping.values()):
                 del prefs["mappings"][skin]
 
     def arrived(self, state, at):
+        if state and self.paddles:
+            bindings.press_paddles(state, self.paddles)
         self.latest = (state, at)
         if not self.waiting and not self.in_menu:
             self.waiting = True
@@ -771,7 +777,25 @@ class Viewer(tk.Tk):
         menu.add_check("Use as PC controller", self.pc, lambda: self.link.set_pc_mode(self.pc.get()), board)
         menu.add_separator()
 
+    def paddle_menu(self, paddle):
+        menu, now = Menu(), self.paddles.get(paddle)
+        menu.add_radio("Nothing", now is None, lambda: self.set_paddle(paddle, None))
+        menu.add_separator()
+        for source in bindings.PADDLE_CHOICES:
+            menu.add_radio(bindings.LABELS[source], source == now, lambda source=source: self.set_paddle(paddle, source))
+        return menu
+
+    def set_paddle(self, paddle, source):
+        paddles = {name: now for name, now in self.paddles.items() if name != paddle}
+        if source:
+            paddles[paddle] = source
+        self.paddles = self.prefs["paddles"] = paddles
+        self.save()
+
     def add_tools(self, menu):
+        for paddle in bindings.PADDLES:
+            menu.add_menu(f"{paddle} paddle shows as", self.paddle_menu(paddle))
+        menu.add_separator()
         menu.add_command("Configuration", self.edit_mapping, bool(self.skin))
         menu.add_command("OBS Browser Source", lambda: ObsDialog(self), bool(self.skin))
 
