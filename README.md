@@ -7,7 +7,7 @@ Shows your controller inputs live on your PC, and lets you change the adapter's 
 
 ## Switch 2 Pro Controller
 
-Based on ~400 recordings of stick releases and fast direction changes.
+Based on ~230 recordings of stick releases and fast direction changes.
 
 | | Off | Light | Default | Strong |
 |---|---|---|---|---|
